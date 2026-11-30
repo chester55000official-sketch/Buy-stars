@@ -1,0 +1,16 @@
+{
+  "name": "giftfarm-stars-server",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "telegraf": "^4.16.3"
+  }
+}
