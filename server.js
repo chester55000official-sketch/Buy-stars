@@ -106,6 +106,37 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+// Получение актуального баланса пользователя из Supabase.
+app.post("/api/balance", async (req, res) => {
+  try {
+    const user = verifyTelegramInitData(req.body?.initData);
+    const telegramId = user.id;
+
+    await ensureUser(telegramId);
+
+    const { data, error } = await supabase
+      .from("users")
+      .select("balance")
+      .eq("telegram_id", telegramId)
+      .single();
+
+    if (error) throw error;
+
+    const balance = Number(data?.balance ?? 0);
+
+    if (!Number.isSafeInteger(balance) || balance < 0) {
+      throw new Error("В базе найден некорректный баланс пользователя");
+    }
+
+    return res.json({ ok: true, balance });
+  } catch (error) {
+    console.error("Ошибка получения баланса:", error);
+    return res.status(400).json({
+      ok: false,
+      error: error.message || "Не удалось получить баланс"
+    });
+  }
+});
 // Создание ссылки на оплату Stars
 app.post("/api/create-invoice", async (req, res) => {
   try {
@@ -253,7 +284,6 @@ app.post("/api/admin/promo", async (req, res) => {
     });
   }
 });
-
 // Проверка платежа перед оплатой
 bot.on("pre_checkout_query", async (ctx) => {
   try {
@@ -347,6 +377,8 @@ bot.on("message", async (ctx) => {
 
   } catch (error) {
     console.error("Ошибка зачисления платежа:", error);
+    // При сбое базы/RPC возвращаем ошибку webhook.
+    throw error;
   }
 });
 
@@ -370,4 +402,3 @@ app.listen(PORT, async () => {
     console.error("Не удалось установить webhook:", error);
   }
 });
-
