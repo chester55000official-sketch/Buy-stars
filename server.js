@@ -5,6 +5,7 @@ import { Telegraf } from "telegraf";
 import { createClient } from "@supabase/supabase-js";
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
@@ -14,10 +15,18 @@ const PUBLIC_URL = process.env.PUBLIC_URL;
 const ADMIN_ID = String(process.env.ADMIN_ID || "");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_SERVICE_ROLE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!BOT_TOKEN || !PUBLIC_URL || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error("Не заданы обязательные переменные окружения Render");
+if (
+  !BOT_TOKEN ||
+  !PUBLIC_URL ||
+  !SUPABASE_URL ||
+  !SUPABASE_SERVICE_ROLE_KEY
+) {
+  console.error(
+    "Не заданы обязательные переменные окружения Render"
+  );
   process.exit(1);
 }
 
@@ -45,7 +54,10 @@ function verifyTelegramInitData(initData) {
 
   const authDate = Number(params.get("auth_date"));
 
-  if (!authDate || Date.now() / 1000 - authDate > 86400) {
+  if (
+    !authDate ||
+    Date.now() / 1000 - authDate > 86400
+  ) {
     throw new Error("Данные Telegram устарели");
   }
 
@@ -65,11 +77,17 @@ function verifyTelegramInitData(initData) {
     .digest("hex");
 
   const hashBuffer = Buffer.from(hash, "hex");
-  const calculatedBuffer = Buffer.from(calculatedHash, "hex");
+  const calculatedBuffer = Buffer.from(
+    calculatedHash,
+    "hex"
+  );
 
   if (
     hashBuffer.length !== calculatedBuffer.length ||
-    !crypto.timingSafeEqual(hashBuffer, calculatedBuffer)
+    !crypto.timingSafeEqual(
+      hashBuffer,
+      calculatedBuffer
+    )
   ) {
     throw new Error("Неверная подпись Telegram");
   }
@@ -95,21 +113,29 @@ async function ensureUser(telegramId) {
     .from("users")
     .upsert(
       { telegram_id: telegramId },
-      { onConflict: "telegram_id", ignoreDuplicates: true }
+      {
+        onConflict: "telegram_id",
+        ignoreDuplicates: true
+      }
     );
 
-  if (error) throw error;
+  if (error) {
+    throw error;
+  }
 }
 
-// Проверка здоровья сервера
+// Проверка работы сервера
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-// Получение актуального баланса пользователя из Supabase.
+// Получение актуального баланса
 app.post("/api/balance", async (req, res) => {
   try {
-    const user = verifyTelegramInitData(req.body?.initData);
+    const user = verifyTelegramInitData(
+      req.body?.initData
+    );
+
     const telegramId = user.id;
 
     await ensureUser(telegramId);
@@ -120,24 +146,41 @@ app.post("/api/balance", async (req, res) => {
       .eq("telegram_id", telegramId)
       .single();
 
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
 
     const balance = Number(data?.balance ?? 0);
 
-    if (!Number.isSafeInteger(balance) || balance < 0) {
-      throw new Error("В базе найден некорректный баланс пользователя");
+    if (
+      !Number.isSafeInteger(balance) ||
+      balance < 0
+    ) {
+      throw new Error(
+        "В базе найден некорректный баланс пользователя"
+      );
     }
 
-    return res.json({ ok: true, balance });
+    return res.json({
+      ok: true,
+      balance
+    });
+
   } catch (error) {
-    console.error("Ошибка получения баланса:", error);
+    console.error(
+      "Ошибка получения баланса:",
+      error
+    );
+
     return res.status(400).json({
       ok: false,
-      error: error.message || "Не удалось получить баланс"
+      error:
+        error.message ||
+        "Не удалось получить баланс"
     });
   }
 });
-// Создание ссылки на оплату Stars
+// Создание ссылки на оплату Telegram Stars
 app.post("/api/create-invoice", async (req, res) => {
   try {
     const { initData, amount, promo } = req.body;
@@ -147,7 +190,11 @@ app.post("/api/create-invoice", async (req, res) => {
 
     const stars = Number(amount);
 
-    if (!Number.isInteger(stars) || stars < 1 || stars > 100000) {
+    if (
+      !Number.isInteger(stars) ||
+      stars < 1 ||
+      stars > 100000
+    ) {
       return res.status(400).json({
         error: "Некорректное количество Stars"
       });
@@ -159,18 +206,23 @@ app.post("/api/create-invoice", async (req, res) => {
     let promoCode = null;
 
     if (promo && String(promo).trim()) {
-      promoCode = String(promo).trim().toUpperCase();
+      promoCode = String(promo)
+        .trim()
+        .toUpperCase();
 
       const { data, error } = await supabase.rpc(
         "reserve_promo_code",
         { p_code: promoCode }
       );
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
 
       if (data === null || data === undefined) {
         return res.status(400).json({
-          error: "Промокод недействителен или закончились активации"
+          error:
+            "Промокод недействителен или закончились активации"
         });
       }
 
@@ -191,14 +243,16 @@ app.post("/api/create-invoice", async (req, res) => {
         status: "pending"
       });
 
-    if (insertError) throw insertError;
+    if (insertError) {
+      throw insertError;
+    }
 
-    // Создаём счёт через Telegram Bot API
     const invoiceLink = await bot.telegram.callApi(
       "createInvoiceLink",
       {
         title: "Пополнение Gift Farm",
-        description: `Пополнение баланса на ${stars} Telegram Stars`,
+        description:
+          `Пополнение баланса на ${stars} Telegram Stars`,
         payload: orderId,
         provider_token: "",
         currency: "XTR",
@@ -211,16 +265,33 @@ app.post("/api/create-invoice", async (req, res) => {
       }
     );
 
-    res.json({ invoice_link: invoiceLink });
+    console.log(
+      "Счёт создан:",
+      orderId,
+      "Пользователь:",
+      telegramId,
+      "Stars:",
+      stars
+    );
+
+    return res.json({
+      invoice_link: invoiceLink
+    });
 
   } catch (error) {
-    console.error("Ошибка создания платежа:", error);
+    console.error(
+      "Ошибка создания платежа:",
+      error
+    );
 
-    res.status(400).json({
-      error: error.message || "Не удалось создать платёж"
+    return res.status(400).json({
+      error:
+        error.message ||
+        "Не удалось создать платёж"
     });
   }
 });
+
 
 // Создание промокода администратором
 app.post("/api/admin/promo", async (req, res) => {
@@ -235,7 +306,10 @@ app.post("/api/admin/promo", async (req, res) => {
       });
     }
 
-    const promo = String(code || "").trim().toUpperCase();
+    const promo = String(code || "")
+      .trim()
+      .toUpperCase();
+
     const bonus = Number(amount);
     const maxUses = Number(uses);
 
@@ -271,19 +345,26 @@ app.post("/api/admin/promo", async (req, res) => {
       throw error;
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: "Промокод создан"
     });
 
   } catch (error) {
-    console.error("Ошибка создания промокода:", error);
+    console.error(
+      "Ошибка создания промокода:",
+      error
+    );
 
-    res.status(400).json({
-      error: error.message || "Не удалось создать промокод"
+    return res.status(400).json({
+      error:
+        error.message ||
+        "Не удалось создать промокод"
     });
   }
 });
+
+
 // Проверка платежа перед оплатой
 bot.on("pre_checkout_query", async (ctx) => {
   try {
@@ -296,65 +377,122 @@ bot.on("pre_checkout_query", async (ctx) => {
       .eq("order_id", orderId)
       .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
 
     const valid =
       payment &&
       payment.status === "pending" &&
-      String(payment.telegram_id) === String(query.from.id) &&
-      Number(payment.amount) === Number(query.total_amount) &&
+      String(payment.telegram_id) ===
+        String(query.from.id) &&
+      Number(payment.amount) ===
+        Number(query.total_amount) &&
       query.currency === "XTR";
 
     if (!valid) {
+      console.error(
+        "Платёж не прошёл pre-checkout:",
+        orderId
+      );
+
       await ctx.answerPreCheckoutQuery(
         false,
         "Платёж не найден или уже обработан"
       );
+
       return;
     }
 
     await ctx.answerPreCheckoutQuery(true);
 
+    console.log(
+      "Платёж прошёл pre-checkout:",
+      orderId
+    );
+
   } catch (error) {
-    console.error("Ошибка проверки платежа:", error);
+    console.error(
+      "Ошибка проверки платежа:",
+      error
+    );
 
     try {
       await ctx.answerPreCheckoutQuery(
         false,
         "Не удалось проверить платёж. Попробуйте позже."
       );
-    } catch (e) {
-      console.error(e);
+    } catch (answerError) {
+      console.error(
+        "Не удалось ответить Telegram:",
+        answerError
+      );
     }
   }
 });
-
 // Зачисление Stars после успешной оплаты
 bot.on("message", async (ctx) => {
   const payment = ctx.message?.successful_payment;
 
   if (!payment) return;
 
-  try {
-    const orderId = payment.invoice_payload;
+  const orderId = payment.invoice_payload;
 
+  console.log(
+    "Получено событие successful_payment:",
+    orderId,
+    "Пользователь:",
+    ctx.from.id,
+    "Сумма:",
+    payment.total_amount
+  );
+
+  try {
     const { data: order, error } = await supabase
       .from("payments")
-      .select("telegram_id, amount, status")
+      .select(
+        "telegram_id, amount, bonus_amount, status, telegram_payment_charge_id"
+      )
       .eq("order_id", orderId)
       .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
+
+    if (!order) {
+      throw new Error(
+        `Заказ не найден в Supabase: ${orderId}`
+      );
+    }
 
     if (
-      !order ||
-      order.status !== "pending" ||
       String(order.telegram_id) !== String(ctx.from.id) ||
       Number(order.amount) !== Number(payment.total_amount) ||
       payment.currency !== "XTR"
     ) {
-      console.error("Платёж не прошёл проверку:", orderId);
+      throw new Error(
+        `Не совпали данные платежа: ${orderId}`
+      );
+    }
+
+    if (order.status === "paid") {
+      console.log(
+        "Платёж уже зачислен:",
+        orderId
+      );
+
+      await ctx.reply(
+        "Эта оплата уже была зачислена на баланс Gift Farm."
+      );
+
       return;
+    }
+
+    if (order.status !== "pending") {
+      throw new Error(
+        `Неожиданный статус платежа: ${order.status}`
+      );
     }
 
     const { data: completed, error: completeError } =
@@ -364,41 +502,69 @@ bot.on("message", async (ctx) => {
           payment.telegram_payment_charge_id
       });
 
-    if (completeError) throw completeError;
+    if (completeError) {
+      throw completeError;
+    }
 
     if (!completed) {
-      console.log("Платёж уже обработан или не найден:", orderId);
-      return;
+      throw new Error(
+        `Supabase не зачислил платёж: ${orderId}`
+      );
     }
+
+    console.log(
+      "ПЛАТЁЖ УСПЕШНО ЗАЧИСЛЕН:",
+      orderId,
+      "Stars:",
+      Number(order.amount) + Number(order.bonus_amount || 0)
+    );
 
     await ctx.reply(
       "Оплата прошла успешно! Звёзды зачислены на баланс Gift Farm."
     );
 
   } catch (error) {
-    console.error("Ошибка зачисления платежа:", error);
-    // При сбое базы/RPC возвращаем ошибку webhook.
+    console.error(
+      "ОШИБКА ЗАЧИСЛЕНИЯ ПЛАТЕЖА:",
+      orderId,
+      error
+    );
+
+    // Ошибка передаётся Telegram для повторной доставки webhook.
     throw error;
   }
 });
 
+
 // Webhook Telegram
 app.use(bot.webhookCallback("/bot-webhook"));
 
+
+// Запуск сервера
 app.listen(PORT, async () => {
-  console.log(`Gift Farm server запущен на порту ${PORT}`);
+  console.log(
+    `Gift Farm server запущен на порту ${PORT}`
+  );
 
   try {
     await bot.telegram.setWebhook(
       `${PUBLIC_URL.replace(/\/$/, "")}/bot-webhook`,
       {
-        allowed_updates: ["message", "pre_checkout_query"]
+        allowed_updates: [
+          "message",
+          "pre_checkout_query"
+        ]
       }
     );
 
-    console.log("Webhook Telegram успешно установлен");
+    console.log(
+      "Webhook Telegram успешно установлен"
+    );
 
   } catch (error) {
-    console.error("Не удалось установить webhook:", error);
+    console.error(
+      "Не удалось установить webhook:",
+      error
+    );
   }
 });
